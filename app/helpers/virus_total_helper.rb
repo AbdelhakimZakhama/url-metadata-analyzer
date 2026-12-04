@@ -1,0 +1,2 @@
+module VirusTotalHelper
+end

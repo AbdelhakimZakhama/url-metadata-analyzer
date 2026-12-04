@@ -1,0 +1,208 @@
+<div class="container mt-4">
+  <div class="card">
+    <div class="card-header bg-primary text-white">
+      <h2 class="mb-0">VirusTotal Domain Report: <%= params[:domain] || '' %></h2>
+    </div>
+    
+    <div class="card-body">
+      <!-- Search Form -->
+      <%= form_with url: virus_total_query_path, method: :get, class: "mb-4" do |form| %>
+        <div class="input-group">
+          <%= form.text_field :domain, 
+                value: params[:domain], 
+                class: "form-control",
+                placeholder: "Enter domain name" %>
+          <button class="btn btn-primary" type="submit">Analyze</button>
+        </div>
+      <% end %>
+
+      <% if params[:domain].present? %>
+        <!-- Tabs Navigation -->
+        <ul class="nav nav-tabs mb-3" id="reportTabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="summary-tab" data-bs-toggle="tab" data-bs-target="#summary" type="button" role="tab">Summary</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="samples-tab" data-bs-toggle="tab" data-bs-target="#samples" type="button" role="tab">Samples</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="subdomains-tab" data-bs-toggle="tab" data-bs-target="#subdomains" type="button" role="tab">Subdomains</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="dns-tab" data-bs-toggle="tab" data-bs-target="#dns" type="button" role="tab">DNS Resolutions</button>
+          </li>
+        </ul>
+
+        <!-- Tabs Content -->
+        <div class="tab-content" id="reportTabsContent">
+          <!-- Summary Tab -->
+          <div class="tab-pane fade show active" id="summary" role="tabpanel">
+            <% if @response['Webutation domain info'] %>
+              <div class="alert alert-<%= @response['Webutation domain info']['Verdict'] == 'safe' ? 'success' : 'danger' %>">
+                <strong>Verdict:</strong> <%= @response['Webutation domain info']['Verdict'].upcase %>
+                <span class="badge bg-<%= @response['Webutation domain info']['Verdict'] == 'safe' ? 'success' : 'danger' %> ms-2">
+                  Score: <%= @response['Webutation domain info']['Safety score'] %>
+                </span>
+              </div>
+            <% end %>
+
+            <div class="mb-3">
+              <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#whoisCollapse">
+                Show WHOIS Data
+              </button>
+              <div class="collapse mt-2" id="whoisCollapse">
+                <div class="card card-body">
+                  <pre><%= @response['whois'] %></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Samples Tab -->
+          <div class="tab-pane fade" id="samples" role="tabpanel">
+            <div class="accordion" id="samplesAccordion">
+              <!-- Detected Samples -->
+              <div class="accordion-item">
+                <h2 class="accordion-header">
+                  <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#detectedSamples">
+                    Detected Samples
+                  </button>
+                </h2>
+                <div id="detectedSamples" class="accordion-collapse collapse show">
+                  <div class="accordion-body">
+                    <% if @response['detected_referrer_samples'] && @response['detected_referrer_samples'].any? %>
+                      <table class="table table-sm">
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Positives</th>
+                            <th>Total</th>
+                            <th>SHA256</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <% @response['detected_referrer_samples'].each do |sample| %>
+                            <tr>
+                              <td><%= sample['date'] %></td>
+                              <td><%= sample['positives'] %></td>
+                              <td><%= sample['total'] %></td>
+                              <td class="text-truncate" style="max-width: 150px;"><%= sample['sha256'] %></td>
+                            </tr>
+                          <% end %>
+                        </tbody>
+                      </table>
+                    <% else %>
+                      <p class="text-muted">No detected samples found</p>
+                    <% end %>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Undetected Samples -->
+              <div class="accordion-item">
+                <h2 class="accordion-header">
+                  <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#undetectedSamples">
+                    Undetected Samples
+                  </button>
+                </h2>
+                <div id="undetectedSamples" class="accordion-collapse collapse">
+                  <div class="accordion-body">
+                    <% if @response['undetected_referrer_samples'] && @response['undetected_referrer_samples'].any? %>
+                      <table class="table table-sm">
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Positives</th>
+                            <th>Total</th>
+                            <th>SHA256</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <% @response['undetected_referrer_samples'].each do |sample| %>
+                            <tr>
+                              <td><%= sample['date'] %></td>
+                              <td><%= sample['positives'] %></td>
+                              <td><%= sample['total'] %></td>
+                              <td class="text-truncate" style="max-width: 150px;"><%= sample['sha256'] %></td>
+                            </tr>
+                          <% end %>
+                        </tbody>
+                      </table>
+                    <% else %>
+                      <p class="text-muted">No undetected samples found</p>
+                    <% end %>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subdomains Tab -->
+          <div class="tab-pane fade" id="subdomains" role="tabpanel">
+            <% if @response['subdomains'] && @response['subdomains'].any? %>
+              <div class="list-group">
+                <% @response['subdomains'].each do |subdomain| %>
+                  <div class="list-group-item"><%= subdomain %></div>
+                <% end %>
+              </div>
+            <% else %>
+              <p class="text-muted">No subdomains found</p>
+            <% end %>
+          </div>
+
+          <!-- DNS Resolutions Tab -->
+          <div class="tab-pane fade" id="dns" role="tabpanel">
+            <% if @response['resolutions'] && @response['resolutions'].any? %>
+              <div class="table-responsive">
+                <table class="table table-striped">
+                  <thead>
+                    <tr>
+                      <th>IP Address</th>
+                      <th>Last Resolved</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% @response['resolutions'].each do |resolution| %>
+                      <tr>
+                        <td><%= resolution['ip_address'] %></td>
+                        <td><%= resolution['last_resolved'] %></td>
+                      </tr>
+                    <% end %>
+                  </tbody>
+                </table>
+              </div>
+            <% else %>
+              <div class="alert alert-info">No DNS resolution data available</div>
+            <% end %>
+          </div>
+        </div>
+
+        <!-- JSON toggle button -->
+        <div class="mt-4 text-center">
+          <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#jsonResponse">
+              Show Full API Response
+          </button>
+          <div class="collapse mt-3" id="jsonResponse">
+              <div class="card">
+              <div class="card-header bg-light">
+                  <h5 class="mb-0">Complete API Response</h5>
+              </div>
+              <div class="card-body p-0">
+                  <pre class="m-0 p-3 bg-light" style="
+                  font-family: 'Courier New', monospace;
+                  font-size: 14px;
+                  line-height: 1.4;
+                  white-space: pre-wrap;
+                  overflow-x: auto;
+                  max-height: 500px;
+                  ">
+                  <%= JSON.pretty_generate(@response) %>
+                  </pre>
+              </div>
+              </div>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>
